@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 CoreTensor Inc.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Ordo g6 GPU hardware description — BAR0 registers, page tables, interrupts.
+# Ordo GPU hardware description — BAR0 registers, page tables, interrupts.
 # Used by isatool to generate ordo_regs.h for the kernel driver.
 
 [pci]

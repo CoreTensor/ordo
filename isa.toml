@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 CoreTensor Inc.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Ordo ISA specification — single source of truth for g6 GPU toolchain.
+# Ordo ISA specification — single source of truth for the ordo GPU toolchain.
 # Two ISA layers: shader (fixed 32-bit) and command processor (variable-length).
 
 [header]
