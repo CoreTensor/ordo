@@ -311,3 +311,50 @@ fn gen_vhdl_types_kobj_desc() {
     assert!(vhdl.contains("type descriptor_t is record"));
     assert!(vhdl.contains("DESCRIPTOR_INIT"));
 }
+
+#[test]
+fn gen_vhdl_pkg_dma_fault_codes() {
+    let spec = load_spec();
+    let vhdl = generate_vhdl_pkg(&spec);
+    assert!(vhdl.contains("FAULT_DMA_READ_ERROR"));
+    assert!(vhdl.contains("x\"00000008\""));
+    assert!(vhdl.contains("FAULT_DMA_WRITE_ERROR"));
+    assert!(vhdl.contains("x\"00000009\""));
+}
+
+#[test]
+fn gen_vhdl_pkg_stencil_shader_varying_enums() {
+    let spec = load_spec();
+    let vhdl = generate_vhdl_pkg(&spec);
+    for name in [
+        "STENCIL_KEEP",
+        "STENCIL_INVERT",
+        "SHADER_COMPUTE",
+        "SHADER_FRAGMENT",
+        "VARYING_FLOAT32",
+        "VARYING_FLOAT16X2",
+    ] {
+        assert!(vhdl.contains(name), "missing {}", name);
+    }
+}
+
+#[test]
+fn gen_vhdl_pkg_uses_safe_numeric() {
+    let spec = load_spec();
+    let vhdl = generate_vhdl_pkg(&spec);
+    assert!(vhdl.contains("use work.safe_numeric_pkg.all;"));
+    assert!(vhdl.contains("return safe_to_nat(unsigned(v));"));
+    assert!(!vhdl.contains("to_integer("));
+}
+
+#[test]
+fn gen_vhdl_types_no_underscore_identifiers() {
+    // A leading underscore is not a legal VHDL identifier; padding and
+    // reserved fields must be omitted from the generated records.
+    let spec = load_spec();
+    let vhdl = generate_vhdl_types(&spec);
+    for line in vhdl.lines() {
+        let t = line.trim_start();
+        assert!(!t.starts_with('_'), "illegal VHDL identifier: {}", line);
+    }
+}

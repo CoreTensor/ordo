@@ -23,7 +23,7 @@ bindings, and documentation from a single TOML specification.
 
 ```bash
 cargo build --release
-cargo test  --release          # 247 tests
+cargo test  --release          # 253 tests
 
 # Assemble a shader
 cargo run --release --bin ordo-asm -- examples/vector_add.s -o out.bin
@@ -78,6 +78,14 @@ cargo run --release --bin ordo-isatool -- gen \
     --python --docs \
     -o generated/
 ```
+
+Add `--spdx-license <SPDX-ID>` to prefix the generated VHDL with an SPDX
+copyright/license header (copyright text from `--spdx-copyright`, default
+`2026 CoreTensor Inc.`); the gpu repository uses `--spdx-license
+CERN-OHL-S-2.0`.
+
+The VHDL constants package uses `safe_to_nat` from `safe_numeric_pkg`
+(CoreTensor `common` repository), which must be compiled first.
 
 ## Project layout
 

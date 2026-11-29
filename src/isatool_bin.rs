@@ -52,6 +52,14 @@ enum Command {
         /// Output directory
         #[arg(long, short, default_value = ".")]
         output: PathBuf,
+        /// Prefix generated VHDL with an SPDX header using this license
+        /// identifier (e.g. CERN-OHL-S-2.0); copyright holder is set by
+        /// --spdx-copyright
+        #[arg(long)]
+        spdx_license: Option<String>,
+        /// SPDX-FileCopyrightText value used with --spdx-license
+        #[arg(long, default_value = "2026 CoreTensor Inc.")]
+        spdx_copyright: String,
     },
 }
 
@@ -112,7 +120,18 @@ fn main() -> anyhow::Result<()> {
             vhdl_types,
             vhdl_hw_pkg,
             output,
+            spdx_license,
+            spdx_copyright,
         } => {
+            // REUSE-IgnoreStart
+            let vhdl_header = match &spdx_license {
+                Some(lic) => format!(
+                    "-- SPDX-FileCopyrightText: {}\n-- SPDX-License-Identifier: {}\n--\n",
+                    spdx_copyright, lic
+                ),
+                None => String::new(),
+            };
+            // REUSE-IgnoreEnd
             let any = python
                 || kernel_header
                 || hw_header
@@ -155,13 +174,15 @@ fn main() -> anyhow::Result<()> {
                 println!("wrote {}", path.display());
             }
             if vhdl_pkg {
-                let content = ordo::isatool_codegen::generate_vhdl_pkg(&spec);
+                let content =
+                    vhdl_header.clone() + &ordo::isatool_codegen::generate_vhdl_pkg(&spec);
                 let path = output.join("gpu_isa_pkg.vhd");
                 fs::write(&path, &content)?;
                 println!("wrote {}", path.display());
             }
             if vhdl_types {
-                let content = ordo::isatool_codegen::generate_vhdl_types(&spec);
+                let content =
+                    vhdl_header.clone() + &ordo::isatool_codegen::generate_vhdl_types(&spec);
                 let path = output.join("gpu_types_gen_pkg.vhd");
                 fs::write(&path, &content)?;
                 println!("wrote {}", path.display());
@@ -169,7 +190,8 @@ fn main() -> anyhow::Result<()> {
             if vhdl_hw_pkg {
                 let hw_str = fs::read_to_string(&args.hw_spec)?;
                 let hw: ordo::hw_spec::HwSpec = toml::from_str(&hw_str)?;
-                let content = ordo::isatool_codegen::generate_vhdl_hw_pkg(&hw);
+                let content =
+                    vhdl_header.clone() + &ordo::isatool_codegen::generate_vhdl_hw_pkg(&hw);
                 let path = output.join("gpu_hw_pkg.vhd");
                 fs::write(&path, &content)?;
                 println!("wrote {}", path.display());

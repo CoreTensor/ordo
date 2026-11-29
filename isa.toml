@@ -201,6 +201,14 @@ value = 6
 name = "WATCHDOG_TIMEOUT"
 value = 7
 
+[[enums.fault_code]]
+name = "DMA_READ_ERROR"
+value = 8
+
+[[enums.fault_code]]
+name = "DMA_WRITE_ERROR"
+value = 9
+
 [[enums.engine_class]]
 name = "GFXC"
 value = 0

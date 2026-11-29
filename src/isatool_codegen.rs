@@ -783,7 +783,8 @@ pub fn generate_vhdl_pkg(spec: &IsaSpec) -> String {
     out.push_str("-- Standard: VHDL-2008\n\n");
     out.push_str("library ieee;\n");
     out.push_str("use ieee.std_logic_1164.all;\n");
-    out.push_str("use ieee.numeric_std.all;\n\n");
+    out.push_str("use ieee.numeric_std.all;\n");
+    out.push_str("use work.safe_numeric_pkg.all;\n\n");
     out.push_str("package gpu_isa_pkg is\n\n");
 
     // Hardware Configuration
@@ -1047,6 +1048,9 @@ pub fn generate_vhdl_pkg(spec: &IsaSpec) -> String {
         ("Topology", "TOPO", &spec.enums.topology),
         ("Load Op", "LOAD_OP", &spec.enums.load_op),
         ("Store Op", "STORE_OP", &spec.enums.store_op),
+        ("Stencil Op", "STENCIL", &spec.enums.stencil_op),
+        ("Shader Type", "SHADER", &spec.enums.shader_type),
+        ("Varying Format", "VARYING", &spec.enums.varying_format),
     ];
     for &(title, prefix, entries) in gfx_enums {
         if !entries.is_empty() {
@@ -1089,14 +1093,14 @@ pub fn generate_vhdl_pkg(spec: &IsaSpec) -> String {
     out.push_str("        if is_x(v) then\n");
     out.push_str("            return 0;\n");
     out.push_str("        end if;\n");
-    out.push_str("        return to_integer(unsigned(v));\n");
+    out.push_str("        return safe_to_nat(unsigned(v));\n");
     out.push_str("    end function;\n\n");
     out.push_str("    function safe_to_int(v : unsigned) return natural is\n");
     out.push_str("    begin\n");
     out.push_str("        if is_x(std_logic_vector(v)) then\n");
     out.push_str("            return 0;\n");
     out.push_str("        end if;\n");
-    out.push_str("        return to_integer(v);\n");
+    out.push_str("        return safe_to_nat(v);\n");
     out.push_str("    end function;\n\n");
     out.push_str("end package body gpu_isa_pkg;\n");
 
@@ -1183,7 +1187,9 @@ pub fn generate_vhdl_types(spec: &IsaSpec) -> String {
         let fields: Vec<_> = hs
             .fields
             .iter()
-            .filter(|f| !f.name.starts_with("_pad"))
+            // Padding/reserved fields (_pad*, _reserved*) carry no data, and a
+            // leading underscore is not a legal VHDL identifier.
+            .filter(|f| !f.name.starts_with('_'))
             .collect();
 
         out.push_str(
