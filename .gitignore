@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 CoreTensor Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+target/
+
+# isatool-generated output files
+ordo_isa_kern.h
+ordo_regs.h
+ordo_isa.py
+isa_opcodes.md
+gpu_isa_pkg.vhd
+gpu_types_gen_pkg.vhd
+gpu_hw_pkg.vhd
+generated/

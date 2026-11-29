@@ -1,0 +1,1225 @@
+# SPDX-FileCopyrightText: 2026 CoreTensor Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Ordo ISA specification — single source of truth for g6 GPU toolchain.
+# Two ISA layers: shader (fixed 32-bit) and command processor (variable-length).
+
+[header]
+word_size = 4
+endianness = "little"
+
+# ─── Shader instruction formats ───────────────────────────────────────────────
+
+[[formats]]
+name = "R3"
+bits = 32
+fields = [
+  { name = "opcode", lo = 0, hi = 7 },
+  { name = "rd",     lo = 8, hi = 13 },
+  { name = "ra",     lo = 14, hi = 19 },
+  { name = "rb",     lo = 20, hi = 25 },
+  { name = "subop",  lo = 26, hi = 31 },
+]
+
+[[formats]]
+name = "IMM12"
+bits = 32
+fields = [
+  { name = "opcode", lo = 0, hi = 7 },
+  { name = "rd",     lo = 8, hi = 13 },
+  { name = "ra",     lo = 14, hi = 19 },
+  { name = "imm12",  lo = 20, hi = 31 },
+]
+
+[[formats]]
+name = "IMM18"
+bits = 32
+fields = [
+  { name = "opcode", lo = 0, hi = 7 },
+  { name = "rd",     lo = 8, hi = 13 },
+  { name = "imm18",  lo = 14, hi = 31 },
+]
+
+[[formats]]
+name = "NOARG"
+bits = 32
+fields = [
+  { name = "opcode", lo = 0, hi = 7 },
+]
+
+# ─── Enumerations ─────────────────────────────────────────────────────────────
+
+[[enums.cmp_cond]]
+name = "EQ"
+value = 0
+
+[[enums.cmp_cond]]
+name = "NE"
+value = 1
+
+[[enums.cmp_cond]]
+name = "LT"
+value = 2
+
+[[enums.cmp_cond]]
+name = "GE"
+value = 3
+
+[[enums.cmp_cond]]
+name = "LE"
+value = 4
+
+[[enums.cmp_cond]]
+name = "GT"
+value = 5
+
+[[enums.cmp_cond]]
+name = "LTU"
+value = 6
+
+[[enums.cmp_cond]]
+name = "GEU"
+value = 7
+
+[[enums.sreg]]
+name = "LANE_ID"
+value = 0
+
+[[enums.sreg]]
+name = "LOCAL_X"
+value = 1
+
+[[enums.sreg]]
+name = "LOCAL_Y"
+value = 2
+
+[[enums.sreg]]
+name = "LOCAL_Z"
+value = 3
+
+[[enums.sreg]]
+name = "GROUP_X"
+value = 4
+
+[[enums.sreg]]
+name = "GROUP_Y"
+value = 5
+
+[[enums.sreg]]
+name = "GROUP_Z"
+value = 6
+
+[[enums.sreg]]
+name = "GLOBAL_X"
+value = 7
+
+[[enums.sreg]]
+name = "GLOBAL_Y"
+value = 8
+
+[[enums.sreg]]
+name = "GLOBAL_Z"
+value = 9
+
+[[enums.sreg]]
+name = "DESC_ROOT"
+value = 10
+
+[[enums.sreg]]
+name = "PARAM_LO"
+value = 11
+
+[[enums.sreg]]
+name = "PARAM_HI"
+value = 12
+
+[[enums.sreg]]
+name = "VERTEX_ID"
+value = 13
+
+[[enums.sreg]]
+name = "INSTANCE_ID"
+value = 14
+
+[[enums.sreg]]
+name = "FRAG_X"
+value = 15
+
+[[enums.sreg]]
+name = "FRAG_Y"
+value = 16
+
+[[enums.sreg]]
+name = "BARY_I"
+value = 17
+
+[[enums.sreg]]
+name = "BARY_J"
+value = 18
+
+[[enums.sreg]]
+name = "PRIM_ID"
+value = 19
+
+[[enums.sreg]]
+name = "FRONT_FACE"
+value = 20
+
+[[enums.sreg]]
+name = "FRAG_Z"
+value = 21
+
+[[enums.sreg]]
+name = "SAMPLE_MASK"
+value = 22
+
+[[enums.fault_code]]
+name = "PAGE_NOT_PRESENT"
+value = 1
+
+[[enums.fault_code]]
+name = "PERM_VIOLATION"
+value = 2
+
+[[enums.fault_code]]
+name = "DESC_OOB"
+value = 3
+
+[[enums.fault_code]]
+name = "DESC_PERM"
+value = 4
+
+[[enums.fault_code]]
+name = "ILLEGAL_PACKET"
+value = 5
+
+[[enums.fault_code]]
+name = "KERNEL_VALIDATION"
+value = 6
+
+[[enums.fault_code]]
+name = "WATCHDOG_TIMEOUT"
+value = 7
+
+[[enums.engine_class]]
+name = "GFXC"
+value = 0
+
+[[enums.engine_class]]
+name = "ASYNC_C"
+value = 1
+
+[[enums.engine_class]]
+name = "COPY"
+value = 2
+
+[[enums.engine_class]]
+name = "ANY"
+value = 255
+
+[[enums.desc_type]]
+name = "NULL"
+value = 0
+
+[[enums.desc_type]]
+name = "BUFFER"
+value = 1
+
+[[enums.desc_type]]
+name = "IMAGE2D"
+value = 2
+
+[[enums.desc_type]]
+name = "SAMPLER"
+value = 3
+
+[[enums.kobj_flag]]
+name = "USES_IMAGES"
+value = 0
+
+[[enums.kobj_flag]]
+name = "USES_ATOMICS"
+value = 1
+
+[[enums.kobj_flag]]
+name = "USES_SHARED"
+value = 2
+
+[[enums.kobj_flag]]
+name = "RAW_PTR"
+value = 3
+
+[[enums.tex_filter]]
+name = "NEAREST"
+value = 0
+
+[[enums.tex_filter]]
+name = "BILINEAR"
+value = 1
+
+[[enums.tex_wrap]]
+name = "CLAMP"
+value = 0
+
+[[enums.tex_wrap]]
+name = "REPEAT"
+value = 1
+
+[[enums.color_format]]
+name = "RGBA8"
+value = 0
+
+[[enums.color_format]]
+name = "RGBA16F"
+value = 1
+
+[[enums.color_format]]
+name = "RGBA32F"
+value = 2
+
+[[enums.depth_format]]
+name = "FLOAT32"
+value = 0
+
+[[enums.depth_format]]
+name = "D24S8"
+value = 1
+
+[[enums.depth_func]]
+name = "NEVER"
+value = 0
+
+[[enums.depth_func]]
+name = "LESS"
+value = 1
+
+[[enums.depth_func]]
+name = "EQUAL"
+value = 2
+
+[[enums.depth_func]]
+name = "LEQUAL"
+value = 3
+
+[[enums.depth_func]]
+name = "GREATER"
+value = 4
+
+[[enums.depth_func]]
+name = "NOTEQUAL"
+value = 5
+
+[[enums.depth_func]]
+name = "GEQUAL"
+value = 6
+
+[[enums.depth_func]]
+name = "ALWAYS"
+value = 7
+
+[[enums.blend_mode]]
+name = "DISABLED"
+value = 0
+
+[[enums.blend_mode]]
+name = "ALPHA"
+value = 1
+
+[[enums.interp_mode]]
+name = "SMOOTH"
+value = 0
+
+[[enums.interp_mode]]
+name = "FLAT"
+value = 1
+
+[[enums.interp_mode]]
+name = "NOPERSPECTIVE"
+value = 2
+
+[[enums.quad_shfl_mode]]
+name = "SHFL_X"
+value = 0
+
+[[enums.quad_shfl_mode]]
+name = "SHFL_Y"
+value = 1
+
+[[enums.index_type]]
+name = "U16"
+value = 0
+
+[[enums.index_type]]
+name = "U32"
+value = 1
+
+[[enums.topology]]
+name = "TRI_LIST"
+value = 0
+
+[[enums.topology]]
+name = "TRI_STRIP"
+value = 1
+
+[[enums.load_op]]
+name = "LOAD"
+value = 0
+
+[[enums.load_op]]
+name = "CLEAR"
+value = 1
+
+[[enums.load_op]]
+name = "DONT_CARE"
+value = 2
+
+[[enums.store_op]]
+name = "STORE"
+value = 0
+
+[[enums.store_op]]
+name = "DONT_CARE"
+value = 1
+
+[[enums.stencil_op]]
+name = "KEEP"
+value = 0
+
+[[enums.stencil_op]]
+name = "ZERO"
+value = 1
+
+[[enums.stencil_op]]
+name = "REPLACE"
+value = 2
+
+[[enums.stencil_op]]
+name = "INCR"
+value = 3
+
+[[enums.stencil_op]]
+name = "DECR"
+value = 4
+
+[[enums.stencil_op]]
+name = "INVERT"
+value = 5
+
+[[enums.shader_type]]
+name = "COMPUTE"
+value = 0
+
+[[enums.shader_type]]
+name = "VERTEX"
+value = 1
+
+[[enums.shader_type]]
+name = "FRAGMENT"
+value = 2
+
+[[enums.varying_format]]
+name = "FLOAT32"
+value = 0
+
+[[enums.varying_format]]
+name = "INT32"
+value = 1
+
+[[enums.varying_format]]
+name = "UINT32"
+value = 2
+
+[[enums.varying_format]]
+name = "FLOAT16X2"
+value = 3
+
+# ─── Shader instructions ─────────────────────────────────────────────────────
+
+# ALU R3
+[[shader_instructions]]
+name = "ADD"
+opcode = 0x01
+format = "R3"
+variant = "Add"
+summary = "Integer add: rd = ra + rb"
+
+[[shader_instructions]]
+name = "SUB"
+opcode = 0x02
+format = "R3"
+variant = "Sub"
+summary = "Integer subtract: rd = ra - rb"
+
+[[shader_instructions]]
+name = "AND"
+opcode = 0x03
+format = "R3"
+variant = "And"
+summary = "Bitwise AND: rd = ra & rb"
+
+[[shader_instructions]]
+name = "OR"
+opcode = 0x04
+format = "R3"
+variant = "Or"
+summary = "Bitwise OR: rd = ra | rb"
+
+[[shader_instructions]]
+name = "XOR"
+opcode = 0x05
+format = "R3"
+variant = "Xor"
+summary = "Bitwise XOR: rd = ra ^ rb"
+
+[[shader_instructions]]
+name = "SHL"
+opcode = 0x06
+format = "R3"
+variant = "Shl"
+summary = "Shift left logical: rd = ra << rb[4:0]"
+
+[[shader_instructions]]
+name = "SHR"
+opcode = 0x07
+format = "R3"
+variant = "Shr"
+summary = "Shift right logical: rd = ra >> rb[4:0]"
+
+[[shader_instructions]]
+name = "SAR"
+opcode = 0x08
+format = "R3"
+variant = "Sar"
+summary = "Shift right arithmetic: rd = ra >>> rb[4:0]"
+
+[[shader_instructions]]
+name = "MIN"
+opcode = 0x09
+format = "R3"
+variant = "Min"
+summary = "Signed minimum: rd = min(ra, rb)"
+
+[[shader_instructions]]
+name = "MAX"
+opcode = 0x0A
+format = "R3"
+variant = "Max"
+summary = "Signed maximum: rd = max(ra, rb)"
+
+[[shader_instructions]]
+name = "MINU"
+opcode = 0x0B
+format = "R3"
+variant = "Minu"
+summary = "Unsigned minimum: rd = minu(ra, rb)"
+
+[[shader_instructions]]
+name = "MAXU"
+opcode = 0x0C
+format = "R3"
+variant = "Maxu"
+summary = "Unsigned maximum: rd = maxu(ra, rb)"
+
+[[shader_instructions]]
+name = "MUL_LO"
+opcode = 0x0D
+format = "R3"
+variant = "MulLo"
+summary = "Multiply low 32 bits: rd = (ra * rb)[31:0]"
+
+# Compare
+[[shader_instructions]]
+name = "CMP"
+opcode = 0x10
+format = "R3"
+variant = "Cmp"
+subop_type = "cmp_cond"
+summary = "Compare: pred[rd[1:0]] = ra cmp rb (condition in subop)"
+
+# Predicate operations
+[[shader_instructions]]
+name = "PAND"
+opcode = 0x18
+format = "R3"
+variant = "Pand"
+summary = "Predicate AND: pd = pa & pb"
+
+[[shader_instructions]]
+name = "POR"
+opcode = 0x19
+format = "R3"
+variant = "Por"
+summary = "Predicate OR: pd = pa | pb"
+
+[[shader_instructions]]
+name = "PXOR"
+opcode = 0x1A
+format = "R3"
+variant = "Pxor"
+summary = "Predicate XOR: pd = pa ^ pb"
+
+[[shader_instructions]]
+name = "PNOT"
+opcode = 0x1B
+format = "R3"
+variant = "Pnot"
+summary = "Predicate NOT: pd = ~pa"
+
+[[shader_instructions]]
+name = "PMOV"
+opcode = 0x1C
+format = "R3"
+variant = "Pmov"
+summary = "Predicate move: pd = pa"
+
+# Control flow
+[[shader_instructions]]
+name = "BRA"
+opcode = 0x20
+format = "IMM18"
+variant = "Bra"
+summary = "Unconditional branch: PC += sext(imm18) * 4"
+
+[[shader_instructions]]
+name = "PBRA"
+opcode = 0x21
+format = "IMM18"
+variant = "Pbra"
+summary = "Predicated branch: if pred[rd[1:0]] then PC += sext(imm18) * 4"
+
+[[shader_instructions]]
+name = "RET"
+opcode = 0x22
+format = "NOARG"
+variant = "Ret"
+summary = "Return from kernel"
+
+# Global memory (descriptor-based)
+[[shader_instructions]]
+name = "LDW"
+opcode = 0x30
+format = "IMM12"
+variant = "Ldw"
+summary = "Load word (32-bit) from descriptor memory"
+
+[[shader_instructions]]
+name = "LDB"
+opcode = 0x31
+format = "IMM12"
+variant = "Ldb"
+summary = "Load byte (8-bit, zero-extended) from descriptor memory"
+
+[[shader_instructions]]
+name = "LDH"
+opcode = 0x32
+format = "IMM12"
+variant = "Ldh"
+summary = "Load half-word (16-bit, zero-extended) from descriptor memory"
+
+[[shader_instructions]]
+name = "STW"
+opcode = 0x33
+format = "IMM12"
+variant = "Stw"
+summary = "Store word (32-bit) to descriptor memory"
+
+[[shader_instructions]]
+name = "STB"
+opcode = 0x34
+format = "IMM12"
+variant = "Stb"
+summary = "Store byte (8-bit) to descriptor memory"
+
+[[shader_instructions]]
+name = "STH"
+opcode = 0x35
+format = "IMM12"
+variant = "Sth"
+summary = "Store half-word (16-bit) to descriptor memory"
+
+[[shader_instructions]]
+name = "LDP"
+opcode = 0x36
+format = "IMM12"
+variant = "Ldp"
+summary = "Load pointer (descriptor load)"
+
+# Shared memory
+[[shader_instructions]]
+name = "LDSW"
+opcode = 0x40
+format = "IMM12"
+variant = "Ldsw"
+summary = "Load from shared memory"
+
+[[shader_instructions]]
+name = "STSW"
+opcode = 0x41
+format = "IMM12"
+variant = "Stsw"
+summary = "Store to shared memory"
+
+# Sync
+[[shader_instructions]]
+name = "BAR_WG"
+opcode = 0x42
+format = "NOARG"
+variant = "BarWg"
+summary = "Workgroup barrier synchronization"
+
+[[shader_instructions]]
+name = "FENCE_WG"
+opcode = 0x43
+format = "NOARG"
+variant = "FenceWg"
+summary = "Workgroup memory fence"
+
+[[shader_instructions]]
+name = "FENCE_DEV"
+opcode = 0x44
+format = "NOARG"
+variant = "FenceDev"
+summary = "Device-wide memory fence"
+
+# Atomic
+[[shader_instructions]]
+name = "ATOM_ADD"
+opcode = 0x50
+format = "R3"
+variant = "AtomAdd"
+summary = "Atomic add: mem[ra] += rb, rd = old value"
+
+[[shader_instructions]]
+name = "ATOM_CAS"
+opcode = 0x51
+format = "R3"
+variant = "AtomCas"
+summary = "Atomic compare-and-swap: if mem[ra]==rb then mem[ra]=rd"
+
+# Special register
+[[shader_instructions]]
+name = "SREG"
+opcode = 0x60
+format = "R3"
+variant = "Sreg"
+summary = "Read special register: rd = SREG[ra[5:0]]"
+
+# Immediate ALU
+[[shader_instructions]]
+name = "ADDI"
+opcode = 0x70
+format = "IMM12"
+variant = "Addi"
+summary = "Add immediate: rd = ra + sext(imm12)"
+
+[[shader_instructions]]
+name = "ANDI"
+opcode = 0x71
+format = "IMM12"
+variant = "Andi"
+summary = "AND immediate: rd = ra & sext(imm12)"
+
+[[shader_instructions]]
+name = "ORI"
+opcode = 0x72
+format = "IMM12"
+variant = "Ori"
+summary = "OR immediate: rd = ra | sext(imm12)"
+
+[[shader_instructions]]
+name = "XORI"
+opcode = 0x73
+format = "IMM12"
+variant = "Xori"
+summary = "XOR immediate: rd = ra ^ sext(imm12)"
+
+[[shader_instructions]]
+name = "SHLI"
+opcode = 0x74
+format = "IMM12"
+variant = "Shli"
+summary = "Shift left immediate: rd = ra << imm12[4:0]"
+
+[[shader_instructions]]
+name = "SHRI"
+opcode = 0x75
+format = "IMM12"
+variant = "Shri"
+summary = "Shift right immediate: rd = ra >> imm12[4:0]"
+
+# Graphics shader instructions
+[[shader_instructions]]
+name = "TEX"
+opcode = 0x80
+format = "R3"
+variant = "Tex"
+subop_type = "sampler_idx"
+summary = "Texture sample: rd = tex(rCoordUV=ra, rImgIdx=rb, sampler=subop)"
+
+[[shader_instructions]]
+name = "QUAD_SHFL"
+opcode = 0x81
+format = "R3"
+variant = "QuadShfl"
+subop_type = "quad_shfl_mode"
+summary = "Quad-lane shuffle: rd = shuffle(ra, mode=subop)"
+
+[[shader_instructions]]
+name = "INTERP"
+opcode = 0x82
+format = "R3"
+variant = "Interp"
+subop_type = "varying_idx"
+summary = "Hardware varying interpolation: rd = interp(varying_idx=subop)"
+
+# Float ALU
+[[shader_instructions]]
+name = "FADD"
+opcode = 0x88
+format = "R3"
+variant = "Fadd"
+summary = "Float add: rd = f32(ra) + f32(rb)"
+
+[[shader_instructions]]
+name = "FSUB"
+opcode = 0x89
+format = "R3"
+variant = "Fsub"
+summary = "Float subtract: rd = f32(ra) - f32(rb)"
+
+[[shader_instructions]]
+name = "FMUL"
+opcode = 0x8A
+format = "R3"
+variant = "Fmul"
+summary = "Float multiply: rd = f32(ra) * f32(rb)"
+
+[[shader_instructions]]
+name = "FRCP"
+opcode = 0x8B
+format = "R3"
+variant = "Frcp"
+summary = "Float reciprocal: rd = 1.0 / f32(ra)"
+
+[[shader_instructions]]
+name = "I2F"
+opcode = 0x8C
+format = "R3"
+variant = "I2f"
+summary = "Integer to float: rd = i32_to_f32(ra)"
+
+[[shader_instructions]]
+name = "F2I"
+opcode = 0x8D
+format = "R3"
+variant = "F2i"
+summary = "Float to integer: rd = f32_to_i32(ra)"
+
+[[shader_instructions]]
+name = "FCMP"
+opcode = 0x8E
+format = "R3"
+variant = "Fcmp"
+subop_type = "cmp_cond"
+summary = "Float compare: pred[rd[1:0]] = f32(ra) cmp f32(rb) (condition in subop)"
+
+[[shader_instructions]]
+name = "FMIN"
+opcode = 0x8F
+format = "R3"
+variant = "Fmin"
+summary = "Float minimum: rd = fmin(f32(ra), f32(rb))"
+
+[[shader_instructions]]
+name = "FMAX"
+opcode = 0x90
+format = "R3"
+variant = "Fmax"
+summary = "Float maximum: rd = fmax(f32(ra), f32(rb))"
+
+[[shader_instructions]]
+name = "FSQRT"
+opcode = 0x91
+format = "R3"
+variant = "Fsqrt"
+summary = "Float square root: rd = sqrt(f32(ra))"
+
+[[shader_instructions]]
+name = "FRSQ"
+opcode = 0x92
+format = "R3"
+variant = "Frsq"
+summary = "Float reciprocal square root: rd = 1/sqrt(f32(ra))"
+
+# Integer move / immediate
+[[shader_instructions]]
+name = "MOV"
+opcode = 0x76
+format = "IMM12"
+variant = "Mov"
+summary = "Move: rd = ra + sext(imm12), use imm12=0 for register move"
+
+# ─── Command processor instructions ──────────────────────────────────────────
+
+[[cmd_instructions]]
+name = "NOP"
+opcode = 0x01
+nwords = 0
+variant = "Nop"
+summary = "No operation"
+payload = []
+
+[[cmd_instructions]]
+name = "WRITE_MMIO"
+opcode = 0x02
+nwords = 2
+variant = "WriteMmio"
+summary = "Write to memory-mapped I/O register"
+payload = [
+  { word = 1, name = "addr", type = "u32" },
+  { word = 2, name = "data", type = "u32" },
+]
+
+[[cmd_instructions]]
+name = "INDIRECT_BUFFER"
+opcode = 0x03
+nwords = 3
+variant = "IndirectBuffer"
+summary = "Execute nested command buffer"
+payload = [
+  { word = 1, name = "addr", type = "u64" },
+  { word = 3, name = "size", type = "u32" },
+]
+
+[[cmd_instructions]]
+name = "SIGNAL_FENCE"
+opcode = 0x10
+nwords = 4
+variant = "SignalFence"
+summary = "Signal completion fence"
+payload = [
+  { word = 1, name = "fence_addr", type = "u64" },
+  { word = 3, name = "fence_value", type = "u64" },
+]
+
+[[cmd_instructions]]
+name = "WAIT_FENCE"
+opcode = 0x11
+nwords = 5
+variant = "WaitFence"
+summary = "Wait for completion fence"
+payload = [
+  { word = 1, name = "fence_addr", type = "u64" },
+  { word = 3, name = "fence_value", type = "u64" },
+  { word = 5, name = "timeout", type = "u32" },
+]
+
+[[cmd_instructions]]
+name = "DISPATCH"
+opcode = 0x20
+nwords = 8
+variant = "Dispatch"
+engine_class = "GFXC"
+summary = "Dispatch compute workgroup to SM"
+payload = [
+  { word = 1, name = "kernel_addr", type = "u64" },
+  { word = 3, name = "param_addr", type = "u64" },
+  { word = 5, name = "desc_root", type = "u32" },
+  { word = 6, name = "grid_x", type = "bitfield", bits = "0..15" },
+  { word = 6, name = "grid_y", type = "bitfield", bits = "16..31" },
+  { word = 7, name = "grid_z", type = "bitfield", bits = "0..15" },
+  { word = 7, name = "group_x", type = "bitfield", bits = "16..31" },
+  { word = 8, name = "group_y", type = "bitfield", bits = "0..15" },
+  { word = 8, name = "group_z", type = "bitfield", bits = "16..31" },
+]
+
+[[cmd_instructions]]
+name = "COPY"
+opcode = 0x30
+nwords = 5
+variant = "Copy"
+engine_class = "COPY"
+summary = "Copy memory region"
+payload = [
+  { word = 1, name = "dst_addr", type = "u64" },
+  { word = 3, name = "src_addr", type = "u64" },
+  { word = 5, name = "bytes", type = "u32" },
+]
+
+[[cmd_instructions]]
+name = "COPY_2D"
+opcode = 0x31
+nwords = 7
+variant = "Copy2d"
+engine_class = "COPY"
+summary = "2D memory copy"
+payload = [
+  { word = 1, name = "dst_addr", type = "u64" },
+  { word = 3, name = "src_addr", type = "u64" },
+  { word = 5, name = "width", type = "u32" },
+  { word = 6, name = "height", type = "u32" },
+  { word = 7, name = "dst_pitch", type = "bitfield", bits = "0..15" },
+  { word = 7, name = "src_pitch", type = "bitfield", bits = "16..31" },
+]
+
+[[cmd_instructions]]
+name = "FILL"
+opcode = 0x32
+nwords = 4
+variant = "Fill"
+engine_class = "COPY"
+summary = "Fill memory region with pattern"
+payload = [
+  { word = 1, name = "addr", type = "u64" },
+  { word = 3, name = "bytes", type = "u32" },
+  { word = 4, name = "pattern", type = "u32" },
+]
+
+[[cmd_instructions]]
+name = "TLB_INV"
+opcode = 0x40
+nwords = 1
+variant = "TlbInv"
+summary = "Invalidate TLB entries"
+payload = [
+  { word = 1, name = "asid", type = "u32" },
+]
+
+# Graphics commands
+[[cmd_instructions]]
+name = "BEGIN_RENDERPASS"
+opcode = 0x80
+nwords = 16
+variant = "BeginRenderpass"
+engine_class = "GFXC"
+summary = "Begin a render pass"
+payload = [
+  { word = 1, name = "color_target_base", type = "u64" },
+  { word = 3, name = "color_stride", type = "bitfield", bits = "0..15" },
+  { word = 3, name = "color_format", type = "bitfield", bits = "16..19" },
+  { word = 4, name = "clear_color", type = "u32" },
+  { word = 5, name = "depth_target_base", type = "u64" },
+  { word = 7, name = "depth_stride", type = "bitfield", bits = "0..15" },
+  { word = 7, name = "depth_format", type = "bitfield", bits = "16..17" },
+  { word = 8, name = "clear_depth", type = "u32" },
+  { word = 9, name = "viewport_x", type = "bitfield", bits = "0..15" },
+  { word = 9, name = "viewport_y", type = "bitfield", bits = "16..31" },
+  { word = 10, name = "viewport_w", type = "bitfield", bits = "0..15" },
+  { word = 10, name = "viewport_h", type = "bitfield", bits = "16..31" },
+  { word = 11, name = "scissor_x", type = "bitfield", bits = "0..15" },
+  { word = 11, name = "scissor_y", type = "bitfield", bits = "16..31" },
+  { word = 12, name = "scissor_w", type = "bitfield", bits = "0..15" },
+  { word = 12, name = "scissor_h", type = "bitfield", bits = "16..31" },
+  { word = 13, name = "load_op_color", type = "bitfield", bits = "0..1" },
+  { word = 13, name = "load_op_depth", type = "bitfield", bits = "2..3" },
+  { word = 13, name = "store_op_color", type = "bitfield", bits = "4..4" },
+  { word = 13, name = "store_op_depth", type = "bitfield", bits = "5..5" },
+  { word = 13, name = "depth_test_en", type = "bitfield", bits = "6..6" },
+  { word = 13, name = "depth_write_en", type = "bitfield", bits = "7..7" },
+  { word = 13, name = "depth_func", type = "bitfield", bits = "8..10" },
+  { word = 13, name = "blend_en", type = "bitfield", bits = "11..11" },
+  { word = 13, name = "backface_cull_en", type = "bitfield", bits = "12..12" },
+  { word = 14, name = "stencil_test_en", type = "bitfield", bits = "0..0" },
+  { word = 14, name = "stencil_func", type = "bitfield", bits = "1..3" },
+  { word = 14, name = "stencil_ref", type = "bitfield", bits = "4..11" },
+  { word = 14, name = "stencil_op_fail", type = "bitfield", bits = "12..14" },
+  { word = 14, name = "stencil_op_zfail", type = "bitfield", bits = "15..17" },
+  { word = 14, name = "stencil_op_pass", type = "bitfield", bits = "18..20" },
+  { word = 14, name = "stencil_read_mask", type = "bitfield", bits = "21..28" },
+  { word = 15, name = "stencil_write_mask", type = "bitfield", bits = "0..7" },
+]
+
+[[cmd_instructions]]
+name = "DRAW"
+opcode = 0x81
+nwords = 16
+variant = "Draw"
+engine_class = "GFXC"
+summary = "Draw primitives"
+payload = [
+  { word = 1, name = "vs_kernel_addr", type = "u64" },
+  { word = 3, name = "fs_kernel_addr", type = "u64" },
+  { word = 5, name = "vertex_count", type = "u32" },
+  { word = 6, name = "instance_count", type = "bitfield", bits = "0..15" },
+  { word = 6, name = "first_instance", type = "bitfield", bits = "16..31" },
+  { word = 7, name = "first_vertex", type = "u32" },
+  { word = 8, name = "index_type", type = "bitfield", bits = "0..1" },
+  { word = 8, name = "topology", type = "bitfield", bits = "2..3" },
+  { word = 8, name = "varying_count", type = "bitfield", bits = "4..15" },
+  { word = 9, name = "index_buffer_addr", type = "u64" },
+  { word = 11, name = "desc_root", type = "u32" },
+  { word = 12, name = "param_addr", type = "u64" },
+  { word = 14, name = "pb_base_addr", type = "u64" },
+  { word = 16, name = "pb_vertex_stride", type = "bitfield", bits = "0..15" },
+]
+
+[[cmd_instructions]]
+name = "END_RENDERPASS"
+opcode = 0x82
+nwords = 0
+variant = "EndRenderpass"
+engine_class = "GFXC"
+summary = "End render pass and flush tiles"
+payload = []
+
+# ─── Hardware constants ───────────────────────────────────────────────────────
+
+[constants]
+gpu_lanes = 16
+gpu_max_regs = 64
+gpu_wave_slots = 16
+gpu_shared_mem_size = 16384
+gpu_sm_count = 2
+gpu_pred_regs = 4
+gpu_reconv_depth = 8
+gpu_max_code_size = 65536
+gpu_page_size = 4096
+gpu_ib_stack_depth = 4
+
+[kernel_object]
+magic = 0x4B4F424A
+isa_version = 0x0001
+
+# ─── Hardware struct layouts ─────────────────────────────────────────────────
+
+[[hw_structs]]
+name = "ctx_entry"
+size = 64
+fields = [
+  { name = "pt_root", type = "u64", offset = 0 },
+  { name = "desc_heap_base", type = "u64", offset = 8 },
+  { name = "desc_heap_size", type = "u32", offset = 16 },
+  { name = "ctx_flags", type = "u32", offset = 20 },
+  { name = "queue_table_base", type = "u64", offset = 24 },
+  { name = "num_queues", type = "u32", offset = 32 },
+  { name = "_pad0", type = "u32", offset = 36 },
+  { name = "fault_ring_base", type = "u64", offset = 40 },
+  { name = "fault_ring_size", type = "u32", offset = 48 },
+  { name = "_pad1", type = "u32", offset = 52 },
+  { name = "debug_base", type = "u64", offset = 56 },
+]
+flags = [
+  { name = "CTX_FLAG_ENABLE", bit = 0 },
+  { name = "CTX_FLAG_ALLOW_ATOMICS", bit = 1 },
+  { name = "CTX_FLAG_ALLOW_IMAGES", bit = 2 },
+  { name = "CTX_FLAG_ALLOW_SAMPLERS", bit = 3 },
+  { name = "CTX_FLAG_PRIVILEGED", bit = 31 },
+]
+
+[[hw_structs]]
+name = "queue_desc"
+size = 64
+fields = [
+  { name = "ring_base", type = "u64", offset = 0 },
+  { name = "ring_size", type = "u32", offset = 8 },
+  { name = "q_flags", type = "u32", offset = 12 },
+  { name = "rptr", type = "u32", offset = 16 },
+  { name = "wptr", type = "u32", offset = 20 },
+  { name = "doorbell_seq", type = "u32", offset = 24 },
+  { name = "_pad0", type = "u32", offset = 28 },
+  { name = "fence_addr", type = "u64", offset = 32 },
+  { name = "user_data", type = "u64", offset = 40 },
+]
+flags = [
+  { name = "Q_FLAG_ENABLE", bit = 0 },
+  { name = "Q_FLAG_IRQ_ON_SUB", bit = 1 },
+  { name = "Q_FLAG_CLASS_GFXC", bit = 8 },
+  { name = "Q_FLAG_CLASS_ASY", bit = 9 },
+  { name = "Q_FLAG_CLASS_COPY", bit = 10 },
+]
+
+[[hw_structs]]
+name = "fault_entry"
+size = 32
+fields = [
+  { name = "reason", type = "u32", offset = 0 },
+  { name = "engine", type = "u16", offset = 4 },
+  { name = "vmid", type = "u16", offset = 6 },
+  { name = "va", type = "u64", offset = 8 },
+  { name = "info", type = "u64", offset = 16 },
+]
+flags = []
+
+[[hw_structs]]
+name = "kernel_obj_header"
+size = 32
+fields = [
+  { name = "magic", type = "u32", offset = 0 },
+  { name = "isa_ver", type = "u16", offset = 4 },
+  { name = "flags", type = "u16", offset = 6 },
+  { name = "code_size", type = "u32", offset = 8 },
+  { name = "const_size", type = "u32", offset = 12 },
+  { name = "max_regs", type = "u32", offset = 16 },
+  { name = "shared_bytes", type = "u32", offset = 20 },
+  { name = "entry_pc", type = "u32", offset = 24 },
+]
+flags = []
+
+[[hw_structs]]
+name = "descriptor"
+size = 32
+fields = [
+  { name = "dtype", type = "u32", offset = 0 },
+  { name = "flags", type = "u32", offset = 4 },
+  { name = "base", type = "u64", offset = 8 },
+  { name = "size", type = "u64", offset = 16 },
+  { name = "aux", type = "u64", offset = 24 },
+]
+flags = []
+
+[[hw_structs]]
+name = "image_descriptor"
+size = 32
+fields = [
+  { name = "base", type = "u64", offset = 0 },
+  { name = "width", type = "u16", offset = 8 },
+  { name = "height", type = "u16", offset = 10 },
+  { name = "format", type = "u8", offset = 12 },
+  { name = "mip_levels", type = "u8", offset = 13 },
+  { name = "_pad0", type = "u16", offset = 14 },
+  { name = "mip_offsets", type = "u64", offset = 16 },
+  { name = "_reserved0", type = "u64", offset = 24 },
+]
+flags = []
+
+[[hw_structs]]
+name = "sampler_descriptor"
+size = 32
+fields = [
+  { name = "filter", type = "u8", offset = 0 },
+  { name = "wrap_u", type = "u8", offset = 1 },
+  { name = "wrap_v", type = "u8", offset = 2 },
+  { name = "_pad0", type = "u8", offset = 3 },
+  { name = "border_color", type = "u32", offset = 4 },
+  { name = "lod_bias", type = "u16", offset = 8 },
+  { name = "min_lod", type = "u8", offset = 10 },
+  { name = "max_lod", type = "u8", offset = 11 },
+  { name = "_reserved0", type = "u32", offset = 12 },
+  { name = "_reserved1", type = "u64", offset = 16 },
+  { name = "_reserved2", type = "u64", offset = 24 },
+]
+flags = []
+
+[[hw_structs]]
+name = "pb_header"
+size = 64
+fields = [
+  { name = "vertex_count", type = "u32", offset = 0 },
+  { name = "vertex_stride", type = "u16", offset = 4 },
+  { name = "varying_count", type = "u16", offset = 6 },
+  { name = "varying_desc_0", type = "u32", offset = 8 },
+  { name = "varying_desc_1", type = "u32", offset = 12 },
+  { name = "varying_desc_2", type = "u32", offset = 16 },
+  { name = "varying_desc_3", type = "u32", offset = 20 },
+  { name = "varying_desc_4", type = "u32", offset = 24 },
+  { name = "varying_desc_5", type = "u32", offset = 28 },
+  { name = "varying_desc_6", type = "u32", offset = 32 },
+  { name = "varying_desc_7", type = "u32", offset = 36 },
+  { name = "varying_desc_8", type = "u32", offset = 40 },
+  { name = "varying_desc_9", type = "u32", offset = 44 },
+  { name = "varying_desc_10", type = "u32", offset = 48 },
+  { name = "varying_desc_11", type = "u32", offset = 52 },
+  { name = "varying_desc_12", type = "u32", offset = 56 },
+  { name = "varying_desc_13", type = "u32", offset = 60 },
+]
+flags = []

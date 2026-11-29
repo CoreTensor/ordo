@@ -1,0 +1,204 @@
+# SPDX-FileCopyrightText: 2026 CoreTensor Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Ordo g6 GPU hardware description — BAR0 registers, page tables, interrupts.
+# Used by isatool to generate ordo_regs.h for the kernel driver.
+
+[pci]
+vendor_id = 0x1234
+device_id = 0x0200
+expected_device_id = 0x00060001
+pci_class = 0x030200
+
+[[registers]]
+name = "DEVICE_ID"
+offset = 0x0000
+access = "RO"
+description = "Device identification"
+
+[[registers]]
+name = "DEVICE_CAPS"
+offset = 0x0004
+access = "RO"
+description = "Capabilities"
+fields = [
+  { name = "NUM_SMS", lo = 0, hi = 7 },
+  { name = "ENGINE_MASK", lo = 8, hi = 15 },
+]
+
+[[registers]]
+name = "CTX_TABLE_BASE_LO"
+offset = 0x0010
+access = "RW"
+description = "Context table base low"
+
+[[registers]]
+name = "CTX_TABLE_BASE_HI"
+offset = 0x0014
+access = "RW"
+description = "Context table base high"
+
+[[registers]]
+name = "CTX_TABLE_SIZE"
+offset = 0x0018
+access = "RW"
+description = "Context table size bytes"
+
+[[registers]]
+name = "INTR_STATUS"
+offset = 0x0020
+access = "W1C"
+description = "Interrupt status"
+
+[[registers]]
+name = "INTR_ENABLE"
+offset = 0x0024
+access = "RW"
+description = "Interrupt enable"
+
+[[registers]]
+name = "TLB_GLOBAL_INV"
+offset = 0x0030
+access = "WO"
+description = "TLB invalidation"
+
+[[registers]]
+name = "GFX_STATUS"
+offset = 0x0040
+access = "RO"
+description = "Graphics engine status"
+
+[[registers]]
+name = "GFX_PERF_TRIS"
+offset = 0x0044
+access = "RO"
+description = "Performance: triangles processed"
+
+[[registers]]
+name = "GFX_PERF_FRAGS"
+offset = 0x0048
+access = "RO"
+description = "Performance: fragments processed"
+
+[[registers]]
+name = "GFX_PERF_PIX"
+offset = 0x004C
+access = "RO"
+description = "Performance: pixels written"
+
+[[registers]]
+name = "DOORBELL_BASE"
+offset = 0x1000
+access = "WO"
+description = "Doorbell[0..31]"
+
+[[registers]]
+name = "SCANOUT_CTRL"
+offset = 0x2000
+access = "RW"
+description = "Scanout control"
+
+[[registers]]
+name = "FB_BASE_LO"
+offset = 0x2004
+access = "RW"
+description = "Framebuffer base address low"
+
+[[registers]]
+name = "FB_BASE_HI"
+offset = 0x2008
+access = "RW"
+description = "Framebuffer base address high"
+
+[[registers]]
+name = "FB_STRIDE"
+offset = 0x200C
+access = "RW"
+description = "Framebuffer stride in bytes"
+
+[[registers]]
+name = "H_ACTIVE"
+offset = 0x2010
+access = "RW"
+description = "Horizontal active pixels"
+
+[[registers]]
+name = "H_TIMING"
+offset = 0x2014
+access = "RW"
+description = "Horizontal timing parameters"
+
+[[registers]]
+name = "V_ACTIVE"
+offset = 0x2018
+access = "RW"
+description = "Vertical active lines"
+
+[[registers]]
+name = "V_TIMING"
+offset = 0x201C
+access = "RW"
+description = "Vertical timing parameters"
+
+[[registers]]
+name = "SCANOUT_STATUS"
+offset = 0x2020
+access = "RO"
+description = "Scanout status"
+
+[interrupts]
+bits = [
+  { name = "CMD_DONE", bit = 0 },
+  { name = "FAULT", bit = 1 },
+  { name = "FENCE", bit = 2 },
+  { name = "COPY_DONE", bit = 3 },
+  { name = "VSYNC", bit = 4 },
+  { name = "RENDERPASS_DONE", bit = 5 },
+]
+msix = [
+  { name = "CMD_DONE", vector = 0 },
+  { name = "FAULT", vector = 1 },
+  { name = "FENCE", vector = 2 },
+  { name = "COPY_DONE", vector = 3 },
+  { name = "VSYNC", vector = 4 },
+  { name = "RENDERPASS_DONE", vector = 5 },
+]
+
+[page_table]
+levels = 4
+va_bits = 48
+page_size = 4096
+ppn_lo = 12
+ppn_hi = 51
+pte_flags = [
+  { name = "PRESENT", bit = 0 },
+  { name = "WRITE", bit = 1 },
+  { name = "USER", bit = 2 },
+  { name = "UNCACHED", bit = 3 },
+  { name = "EXEC", bit = 4 },
+  { name = "GLOBAL", bit = 5 },
+]
+
+[va_range]
+user_start = 0x0000000010000
+
+[limits]
+max_contexts = 4
+queues_per_ctx = 8
+max_queues = 32
+num_engines = 3
+
+[ring]
+min_size = 4096
+max_size = 65536
+fault_ring_default_size = 4096
+
+[doorbell]
+stride = 4
+
+[graphics]
+tile_size = 16
+max_fb_width = 4096
+max_fb_height = 4096
+max_texture_size = 4096
+num_rops = 2
