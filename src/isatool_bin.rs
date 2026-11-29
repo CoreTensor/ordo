@@ -123,7 +123,6 @@ fn main() -> anyhow::Result<()> {
             spdx_license,
             spdx_copyright,
         } => {
-            // REUSE-IgnoreStart
             let vhdl_header = match &spdx_license {
                 Some(lic) => format!(
                     "-- SPDX-FileCopyrightText: {}\n-- SPDX-License-Identifier: {}\n--\n",
@@ -131,7 +130,6 @@ fn main() -> anyhow::Result<()> {
                 ),
                 None => String::new(),
             };
-            // REUSE-IgnoreEnd
             let any = python
                 || kernel_header
                 || hw_header

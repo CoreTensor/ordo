@@ -29,7 +29,6 @@ fn gen_vhdl_with_spdx_header() {
         .success();
     for f in ["gpu_isa_pkg.vhd", "gpu_hw_pkg.vhd"] {
         let s = std::fs::read_to_string(d.join(f)).unwrap();
-        // REUSE-IgnoreStart
         assert!(
             s.starts_with(
                 "-- SPDX-FileCopyrightText: 2026 CoreTensor Inc.\n-- SPDX-License-Identifier: CERN-OHL-S-2.0\n--\n"
@@ -38,7 +37,6 @@ fn gen_vhdl_with_spdx_header() {
             f,
             &s[..120.min(s.len())]
         );
-        // REUSE-IgnoreEnd
     }
     let _ = std::fs::remove_dir_all(&d);
 }
