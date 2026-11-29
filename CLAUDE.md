@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Ordo is a GPU simulator and toolchain for the g6 GPU architecture. Single Rust crate, four binaries: `ordo-asm` (assembler), `ordo-disasm` (disassembler), `ordo-sim` (simulator), `ordo-isatool` (ISA validator/codegen).
+Ordo is the ISA specification, simulator and toolchain for the ordo GPU architecture. Single Rust crate, four binaries: `ordo-asm` (assembler), `ordo-disasm` (disassembler), `ordo-sim` (simulator), `ordo-isatool` (ISA validator/codegen).
 
 ## Commands
 

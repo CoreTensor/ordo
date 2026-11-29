@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Ordo
 
-Ordo is a GPU simulator and toolchain for the **g6** GPU architecture.
+Ordo is a GPU simulator and toolchain for the **ordo** GPU architecture.
 It provides an assembler, disassembler, functional simulator, and a
 code-generation tool that derives C headers, VHDL packages, Python
 bindings, and documentation from a single TOML specification.
@@ -37,7 +37,7 @@ cargo run --release --bin ordo-isatool -- check
 
 ## ISA overview
 
-g6 has a two-layer ISA:
+The ordo architecture has a two-layer ISA:
 
 - **Shader instructions** &mdash; 32-bit fixed-width, 4 formats
   (R3, IMM12, IMM18, NOARG), 58 instructions covering integer and

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 CoreTensor Inc.
 // SPDX-License-Identifier: Apache-2.0
 //
-//! Ordo: g6 GPU toolchain — assembler, disassembler, simulator.
+//! Ordo: GPU ISA toolchain — assembler, disassembler, simulator.
 
 pub mod asm;
 pub mod cmd_asm;
