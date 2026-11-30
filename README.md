@@ -3,129 +3,43 @@ SPDX-FileCopyrightText: 2026 CoreTensor Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Ordo
+# Ordo GPU architecture and toolchain
 
-Ordo is a GPU simulator and toolchain for the **ordo** GPU architecture.
-It provides an assembler, disassembler, functional simulator, and a
-code-generation tool that derives C headers, VHDL packages, Python
-bindings, and documentation from a single TOML specification.
+Ordo defines the shader ISA, command packets and host-visible hardware
+structures for the CoreTensor GPU. Its Rust tools assemble and
+disassemble programs, run them in a functional GPU model, and generate
+the definitions used by host software and the VHDL implementation.
 
-## Binaries
-
-| Binary | Purpose |
-|---|---|
-| `ordo-asm` | Shader assembler (text &rarr; binary) |
-| `ordo-disasm` | Shader disassembler (binary &rarr; text) |
-| `ordo-sim` | GPU simulator (command processor + shader execution) |
-| `ordo-isatool` | ISA validator and multi-target code generator |
-
-## Quick start
-
-```bash
-cargo build --release
-cargo test  --release          # 253 tests
-
-# Assemble a shader
-cargo run --release --bin ordo-asm -- examples/vector_add.s -o out.bin
-
-# Simulate a command stream
-cargo run --release --bin ordo-sim -- examples/dispatch_add.cmd
-
-# Validate the ISA spec
-cargo run --release --bin ordo-isatool -- check
+```mermaid
+flowchart LR
+    SPEC["ISA and hardware TOML"] --> TOOLS["Rust toolchain"]
+    SPEC --> GEN["Interface generator"]
+    TOOLS --> SIM["Functional GPU model"]
+    GEN --> RTL["VHDL packages"]
+    GEN --> HOST["Host headers and bindings"]
 ```
 
-## ISA overview
+| Contract | Defined here |
+| --- | --- |
+| Shader execution | 32-bit shader instructions for 16-lane waves, including predicates, memory, branches and graphics operations. |
+| Command processing | Variable-length command packets for dispatch, copy, fences, synchronization and draws. |
+| Host/device ABI | Instruction encodings, shared structures, MMIO and PCI constants, and page-table geometry. |
+| Functional model | Command decoding, workgroup dispatch and architectural shader state. RTL timing and hardware integration are validated in the GPU repository. |
 
-The ordo architecture has a two-layer ISA:
+## Build and verify
 
-- **Shader instructions** &mdash; 32-bit fixed-width, 4 formats
-  (R3, IMM12, IMM18, NOARG), 58 instructions covering integer and
-  floating-point ALU, compare, predicate ops, branches, memory
-  (descriptor-based and shared), atomics, special registers, and
-  graphics (texture, quad shuffle, interpolation).
-- **Command processor instructions** &mdash; variable-length packets
-  (header + 0-8 payload words), 13 instructions for dispatch, DMA,
-  fences, MMIO writes, TLB invalidation and draw calls.
-
-Hardware model: 16-wide SIMD waves, predicated execution with a branch
-reconvergence stack, configurable SMs with per-SM shared memory and
-multiple wave slots.
-
-## Single source of truth
-
-`isa.toml` (and `hw.toml` for MMIO/PCI/page-table geometry) define every
-ISA constant, opcode, enum, hardware struct layout, and flag.  All
-generated artifacts derive from these files:
-
-| Target | Generator flag | Output file |
-|---|---|---|
-| Rust (build-time) | automatic via `build.rs` | `enum_tables.rs`, `isa_tables.rs`, etc. |
-| Linux kernel C header | `--kernel-header` | `ordo_isa_kern.h` |
-| HW register C header | `--hw-header` | `ordo_regs.h` |
-| VHDL constants package | `--vhdl-pkg` | `gpu_isa_pkg.vhd` |
-| VHDL types package | `--vhdl-types` | `gpu_types_gen_pkg.vhd` |
-| VHDL hardware package | `--vhdl-hw-pkg` | `gpu_hw_pkg.vhd` |
-| Python bindings | `--python` | `ordo_isa.py` |
-| Markdown docs | `--docs` | `isa_opcodes.md` |
-
-Generate everything at once:
-
-```bash
-cargo run --release --bin ordo-isatool -- gen \
-    --kernel-header --hw-header \
-    --vhdl-pkg --vhdl-types --vhdl-hw-pkg \
-    --python --docs \
-    -o generated/
+```sh
+cargo run --bin ordo-isatool -- check
+cargo run --bin ordo-asm -- examples/vector_add.s -o out.bin
+cargo run --bin ordo-sim -- examples/dispatch_add.cmd
+cargo test
 ```
 
-Add `--spdx-license <SPDX-ID>` to prefix the generated VHDL with an SPDX
-copyright/license header (copyright text from `--spdx-copyright`, default
-`2026 CoreTensor Inc.`); the gpu repository uses `--spdx-license
-CERN-OHL-S-2.0`.
+The Rust tests exercise encodings, code generation, shader behavior
+and end-to-end command streams. The VHDL consumer pins Ordo and checks
+generated RTL packages with `make check-isa`.
 
-The VHDL constants package uses `safe_to_nat` from `safe_numeric_pkg`
-(CoreTensor `common` repository), which must be compiled first.
-
-## Project layout
-
-```
-isa.toml                 # ISA specification (single source of truth)
-hw.toml                  # Hardware registers, PCI, page tables
-build.rs                 # Generates Rust code from isa.toml at build time
-src/
-  lib.rs                 # Crate root
-  isa.rs                 # ShaderInstruction / CmdInstruction encode/decode
-  asm.rs                 # Shader assembler and disassembler
-  cmd_asm.rs             # Command processor assembler/disassembler
-  sim.rs                 # GPU simulator core (WaveState, SmState, GpuSimulator)
-  sim_cmd.rs             # Command processor simulator
-  isa_spec.rs            # TOML schema types shared by build.rs and library
-  isatool_codegen.rs     # Code generators (C, VHDL, Python, Markdown)
-  hw_spec.rs             # hw.toml schema types
-  field_table.rs         # CMD field encode/decode tables
-  *_bin.rs               # Binary entry points
-tests/
-  sim_*.rs               # Simulator tests (ALU, branch, memory, ...)
-  asm_*.rs               # Assembler/disassembler tests
-  isa_*.rs               # Encoding roundtrip and error tests
-  e2e_*.rs               # End-to-end kernel tests
-  isatool_*.rs           # Code generation tests
-examples/
-  vector_add.s           # Shader: SIMD vector addition
-  predicated.s           # Shader: predicated divergence
-  reduction.s            # Shader: shared-memory reduction
-  dispatch_add.cmd       # Command stream: dispatch vector_add
-```
-
-## Relationship to the GPU RTL
-
-The CoreTensor `gpu` repository implements this ISA in VHDL. It pins ordo
-as a Git submodule and commits the VHDL packages generated by
-`ordo-isatool gen --vhdl-pkg --vhdl-hw-pkg`, so building the RTL never
-requires Rust; its `make check-isa` regenerates them from the pinned ordo
-and fails on drift. Change the ISA here first, then update the pin in
-`gpu`.
+See [DESIGN.md](DESIGN.md) for integration and implementation details and [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow.
 
 ## License
 
